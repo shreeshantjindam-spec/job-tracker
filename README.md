@@ -1,4 +1,5 @@
 # Job Application Tracker API
+![Tests](https://github.com/shreeshantjindam-spec/job-tracker/actions/workflows/tests.yml/badge.svg)
 
 A REST API to record and manage job applications, built with FastAPI and SQLite.
 
