@@ -7,6 +7,9 @@ A REST API to record and manage job applications, built with FastAPI and SQLite.
 - Filter applications by status
 - Input validation
 - Interactive API docs at `/docs`
+- User registration and login with hashed passwords
+- Expiring access tokens (valid for 1 day)
+- Each user can access only their own applications
 
 ## Run it locally (Windows, Python 3.8)
 ```
@@ -25,3 +28,5 @@ Then open http://127.0.0.1:8000/docs
 | GET | /applications | List applications |
 | PATCH | /applications/{app_id} | Update an application |
 | DELETE | /applications/{app_id} | Delete an application |
+| POST | /register | Create an account |
+| POST | /login | Get an access token |
