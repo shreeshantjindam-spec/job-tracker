@@ -1,0 +1,27 @@
+# Job Application Tracker API
+
+A REST API to record and manage job applications, built with FastAPI and SQLite.
+
+## Features
+- Create, view, update and delete applications
+- Filter applications by status
+- Input validation
+- Interactive API docs at `/docs`
+
+## Run it locally (Windows, Python 3.8)
+```
+py -3.8 -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+fastapi dev main.py
+```
+Then open http://127.0.0.1:8000/docs
+
+## Endpoints
+| Method | Path | Purpose |
+|---|---|---|
+| GET | /health | Check the server is running |
+| POST | /applications | Add an application |
+| GET | /applications | List applications |
+| PATCH | /applications/{app_id} | Update an application |
+| DELETE | /applications/{app_id} | Delete an application |
