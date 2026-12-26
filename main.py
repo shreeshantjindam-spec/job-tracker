@@ -1,3 +1,4 @@
+from fastapi.responses import FileResponse
 import hashlib
 import secrets
 import sqlite3
@@ -181,3 +182,6 @@ def delete(app_id: int, user_id: int = Depends(current_user)):
     if cur.rowcount == 0:
         raise HTTPException(404, "Application not found")
     return {"deleted": app_id}
+@app.get("/", include_in_schema=False)
+def home():
+    return FileResponse("index.html")

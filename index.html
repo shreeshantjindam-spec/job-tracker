@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Job Tracker</title>
+<style>
+:root{--bg:#eef2f6;--card:#fff;--ink:#16283d;--line:#c5d0dc;--blue:#1f5fbf;--red:#b3261e;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#101b29;--card:#182638;--ink:#e8eef5;--line:#34475f;--blue:#8ab4f8;--red:#ffb4ab;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:760px;margin:auto;padding:24px 16px}
+h1{font:600 2rem Georgia,serif;margin:0 0 16px}
+input,select,button{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
+button{cursor:pointer}
+.primary{background:var(--blue);border-color:var(--blue);color:var(--bg)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row input{flex:1;min-width:150px}
+#counts{margin:20px 0 8px;font-weight:600}
+li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--card);border-bottom:1px solid var(--line);padding:12px}
+li div{flex:1;min-width:180px}
+ul{list-style:none;padding:0}
+a{color:var(--blue)}
+.del{color:var(--red)}
+#msg{color:var(--red);min-height:1.5em}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Job Tracker</h1>
+<p id="msg" role="alert"></p>
+
+<form id="auth" class="row">
+  <input id="username" placeholder="Username" aria-label="Username" minlength="3" required>
+  <input id="password" type="password" placeholder="Password (8+ characters)" aria-label="Password" minlength="8" required>
+  <button class="primary" value="login">Log in</button>
+  <button value="register">Sign up</button>
+</form>
+
+<section id="app" hidden>
+  <form id="add" class="row">
+    <input name="company" placeholder="Company" aria-label="Company" required>
+    <input name="role" placeholder="Role" aria-label="Role" required>
+    <input name="link" type="url" placeholder="Job link (optional)" aria-label="Job link">
+    <button class="primary">Add application</button>
+  </form>
+  <p id="counts"></p>
+  <div class="row">
+    <select id="filter" aria-label="Filter by status"></select>
+    <button id="logout">Log out</button>
+  </div>
+  <ul id="list"></ul>
+</section>
+</main>
+
+<script>
+const STATUSES = ["applied", "interview", "offer", "rejected"];
+const $ = id => document.getElementById(id);
+let token = null;
+try { token = sessionStorage.getItem("token"); } catch (e) {}
+let jobs = [];
+
+function el(tag, text) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  return node;
+}
+
+async function api(path, method = "GET", body) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers.Authorization = "Bearer " + token;
+  const res = await fetch(path, { method, headers, body: body && JSON.stringify(body) });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    if (token && (res.status === 401 || res.status === 403)) setToken(null);
+    throw new Error(typeof data.detail === "string" ? data.detail : "Check what you typed and try again.");
+  }
+  return data;
+}
+
+function setToken(value) {
+  token = value;
+  try {
+    value ? sessionStorage.setItem("token", value) : sessionStorage.removeItem("token");
+  } catch (e) {}
+  $("auth").hidden = !!value;
+  $("app").hidden = !value;
+  if (!value) { jobs = []; $("list").replaceChildren(); }
+}
+
+async function run(action) {
+  $("msg").textContent = "";
+  try { await action(); }
+  catch (error) { $("msg").textContent = error.message; }
+}
+
+async function load() {
+  jobs = await api("/applications");
+  render();
+}
+
+function render() {
+  $("counts").textContent = STATUSES
+    .map(s => s + ": " + jobs.filter(j => j.status === s).length)
+    .join(",  ");
+  const wanted = $("filter").value;
+  const shown = jobs.filter(j => !wanted || j.status === wanted);
+  $("list").replaceChildren(...shown.map(row));
+  if (!shown.length) $("list").append(el("li", "Nothing here yet. Add an application above."));
+}
+
+function row(job) {
+  const item = el("li");
+  const info = el("div");
+  info.append(el("strong", job.company), el("br"), el("span", job.role + " "));
+  if (/^https?:\/\//i.test(job.link || "")) {
+    const link = el("a", "View job");
+    link.href = job.link;
+    link.target = "_blank";
+    link.rel = "noopener";
+    info.append(link);
+  }
+  const select = el("select");
+  select.setAttribute("aria-label", "Status");
+  STATUSES.forEach(s => select.add(new Option(s, s, false, s === job.status)));
+  select.onchange = () => run(async () => {
+    await api("/applications/" + job.id, "PATCH", { status: select.value });
+    await load();
+  });
+  const del = el("button", "Delete");
+  del.className = "del";
+  del.onclick = () => run(async () => {
+    if (!confirm("Delete this application?")) return;
+    await api("/applications/" + job.id, "DELETE");
+    await load();
+  });
+  item.append(info, select, del);
+  return item;
+}
+
+$("filter").add(new Option("All statuses", ""));
+STATUSES.forEach(s => $("filter").add(new Option(s, s)));
+$("filter").onchange = render;
+
+$("auth").onsubmit = event => {
+  event.preventDefault();
+  run(async () => {
+    const user = { username: $("username").value, password: $("password").value };
+    if (event.submitter.value === "register") await api("/register", "POST", user);
+    const data = await api("/login", "POST", user);
+    $("auth").reset();
+    setToken(data.token);
+    await load();
+  });
+};
+
+$("add").onsubmit = event => {
+  event.preventDefault();
+  run(async () => {
+    const data = Object.fromEntries(new FormData($("add")));
+    if (!data.link) delete data.link;
+    await api("/applications", "POST", data);
+    $("add").reset();
+    await load();
+  });
+};
+
+$("logout").onclick = () => setToken(null);
+
+setToken(token);
+if (token) run(load);
+</script>
+</body>
+</html>
