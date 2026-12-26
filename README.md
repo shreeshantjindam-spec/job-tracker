@@ -11,6 +11,7 @@ A REST API to record and manage job applications, built with FastAPI and SQLite.
 - User registration and login with hashed passwords
 - Expiring access tokens (valid for 1 day)
 - Each user can access only their own applications
+- Web interface to sign up, log in and manage applications
 
 ## Run it locally (Windows, Python 3.8)
 ```
